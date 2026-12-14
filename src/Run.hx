@@ -53,9 +53,31 @@ function delete() {
 	//runHaxelib("deleterepo");
 }
 
+function listSubmodules():Array<String> {
+	final process = new sys.io.Process("git", ["ls-files", "--stage", "-z"]);
+	final output = process.stdout.readAll().toString();
+	final exitCode = process.exitCode();
+	process.close();
+	if (exitCode != 0) {
+		throw new Exception("Failed when listing submodules");
+	}
+	final paths = [];
+	for (entry in output.split("\x00")) {
+		if (entry.startsWith("160000 ")) {
+			paths.push(entry.substr(entry.indexOf("\t") + 1));
+		}
+	}
+	return paths;
+}
+
 function install() {
-	Sys.println("Updating submodules...");
-	runGit("submodule", "update", "--init", "--recursive");
+	final paths = listSubmodules();
+	for (i in 0...paths.length) {
+		Sys.println('[${i + 1}/${paths.length}] ${paths[i]}');
+		if (Sys.command("git", ["submodule", "update", "--init", "--recursive", "--", paths[i]]) != 0) {
+			throw new Exception('Failed when updating ${paths[i]}');
+		}
+	}
 	try {
 		runHaxelib("newrepo");
 	} catch (e) {}
